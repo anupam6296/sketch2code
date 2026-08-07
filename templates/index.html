@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sketch2Code - Local VLM UI Sketch Converter</title>
+    <!-- Google Fonts & FontAwesome Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body class="bg-dark">
+    <!-- Main Top Navigation -->
+    <header class="navbar">
+        <div class="nav-brand">
+            <div class="brand-logo">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+            </div>
+            <div class="brand-text">
+                <span class="brand-name">Sketch2Code</span>
+                <span class="brand-badge">Local VLM</span>
+            </div>
+        </div>
+
+        <!-- System & Model Selector Controls -->
+        <div class="nav-controls">
+            <div class="control-group">
+                <label for="vlmModelSelect"><i class="fa-solid fa-eye"></i> Vision VLM:</label>
+                <select id="vlmModelSelect" class="form-select">
+                    <option value="llava-phi3" selected>llava-phi3 (3.8B - Fast)</option>
+                    <option value="moondream">moondream (1.8B - Ultra Light)</option>
+                    <option value="minicpm-v">minicpm-v (8B - Accurate)</option>
+                    <option value="bakllava">bakllava (7B)</option>
+                    <option value="llama3.2-vision">llama3.2-vision</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label for="frameworkSelect"><i class="fa-solid fa-code"></i> Framework:</label>
+                <select id="frameworkSelect" class="form-select">
+                    <option value="html_css" selected>HTML5 + Vanilla CSS</option>
+                    <option value="tailwind">Tailwind CSS (CDN)</option>
+                </select>
+            </div>
+
+            <!-- Ollama Connection Status Badge -->
+            <div id="ollamaStatusBadge" class="status-badge checking">
+                <span class="status-dot"></span>
+                <span class="status-text">Checking Ollama...</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Application Container -->
+    <main class="app-container">
+        <!-- Navigation Tabs -->
+        <div class="tab-nav">
+            <button class="tab-btn active" data-tab="input-tab">
+                <i class="fa-solid fa-pen-ruler"></i> 1. Draw or Upload Sketch
+            </button>
+            <button class="tab-btn" data-tab="studio-tab" id="studioTabBtn" disabled>
+                <i class="fa-solid fa-laptop-code"></i> 2. Interactive Studio Workspace
+            </button>
+            <button class="tab-btn" data-tab="history-tab">
+                <i class="fa-solid fa-clock-rotate-left"></i> History & Saved Sketches
+            </button>
+        </div>
+
+        <!-- Tab 1: Input & Sketching -->
+        <section id="input-tab" class="tab-content active">
+            <div class="input-grid">
+                <!-- Left Input Mode Box -->
+                <div class="card input-card">
+                    <div class="input-mode-header">
+                        <h3><i class="fa-solid fa-image"></i> Sketch Input Source</h3>
+                        <div class="toggle-group">
+                            <button class="toggle-btn active" id="modeUploadBtn"><i class="fa-solid fa-upload"></i> Upload File</button>
+                            <button class="toggle-btn" id="modeCanvasBtn"><i class="fa-solid fa-paintbrush"></i> Draw on Canvas</button>
+                        </div>
+                    </div>
+
+                    <!-- File Upload Dropzone -->
+                    <div id="uploadSection" class="upload-zone">
+                        <input type="file" id="fileInput" accept="image/png, image/jpeg, image/webp" class="file-input-hidden">
+                        <div class="upload-placeholder" id="dropzone">
+                            <i class="fa-solid fa-cloud-arrow-up upload-icon"></i>
+                            <h4>Drag & Drop your UI sketch image here</h4>
+                            <p>or <span class="highlight-link">browse files</span> from your computer (PNG, JPG, WEBP)</p>
+                            <span class="file-spec-hint">Optimized automatically for local VLM inference (Max 1024px)</span>
+                        </div>
+                        <div id="uploadPreviewContainer" class="upload-preview-container hidden">
+                            <img id="uploadPreviewImg" src="" alt="Sketch Preview">
+                            <button id="removeUploadBtn" class="btn-icon-danger" title="Remove Image"><i class="fa-solid fa-trash-can"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- In-Browser Drawing Canvas -->
+                    <div id="canvasSection" class="canvas-section hidden">
+                        <div class="canvas-toolbar">
+                            <div class="tool-item">
+                                <label><i class="fa-solid fa-paint-brush"></i> Brush Size:</label>
+                                <input type="range" id="brushSize" min="2" max="24" value="4">
+                                <span id="brushSizeVal">4px</span>
+                            </div>
+                            <div class="tool-item">
+                                <label><i class="fa-solid fa-palette"></i> Color:</label>
+                                <input type="color" id="brushColor" value="#000000">
+                            </div>
+                            <div class="tool-item btn-group">
+                                <button id="toolPencil" class="tool-btn active" title="Pencil / Draw"><i class="fa-solid fa-pencil"></i></button>
+                                <button id="toolEraser" class="tool-btn" title="Eraser"><i class="fa-solid fa-eraser"></i></button>
+                                <button id="toolRect" class="tool-btn" title="Rectangle Tool"><i class="fa-regular fa-square"></i></button>
+                            </div>
+                            <div class="tool-item btn-group">
+                                <button id="canvasUndo" class="btn-sm" title="Undo"><i class="fa-solid fa-rotate-left"></i> Undo</button>
+                                <button id="canvasClear" class="btn-sm btn-danger" title="Clear Canvas"><i class="fa-solid fa-broom"></i> Clear</button>
+                            </div>
+                        </div>
+
+                        <div class="canvas-wrapper">
+                            <canvas id="sketchCanvas" width="800" height="500"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Processing Controls & Action Button -->
+                    <div class="input-actions-bar">
+                        <div class="preprocessing-toggles">
+                            <label class="checkbox-label" title="Applies CLAHE adaptive contrast for light pencil sketches">
+                                <input type="checkbox" id="toggleContrast" checked> Contrast Enhancement
+                            </label>
+                            <label class="checkbox-label" title="Sharpens line art edges for better VLM layout detection">
+                                <input type="checkbox" id="toggleSharpen" checked> Edge Sharpening
+                            </label>
+                        </div>
+
+                        <button id="generateBtn" class="btn-primary btn-large">
+                            <i class="fa-solid fa-bolt"></i> Generate Code from Sketch
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Right Helper & Instructions Box -->
+                <div class="card info-card">
+                    <h3><i class="fa-solid fa-lightbulb"></i> Tips for Best Results</h3>
+                    <ul class="tips-list">
+                        <li><i class="fa-solid fa-check"></i> <strong>Draw clear components:</strong> Use boxes for cards/sections, draw rectangles for buttons, and write label text inside components.</li>
+                        <li><i class="fa-solid fa-check"></i> <strong>Structure layout:</strong> Define headers/navbars at top, sidebars to left/right, and content blocks in center.</li>
+                        <li><i class="fa-solid fa-check"></i> <strong>100% Local Inference:</strong> Runs on your local GPU/CPU via Ollama with strict single-worker memory queue for 8GB VRAM cards.</li>
+                    </ul>
+
+                    <div class="hardware-indicator">
+                        <h4><i class="fa-solid fa-microchip"></i> System Hardware Profile</h4>
+                        <div class="hardware-specs">
+                            <span>VRAM Budget: ~8GB VRAM</span>
+                            <span>Context: 2048 Tokens</span>
+                            <span>Pipeline: Vision Extraction &rarr; Code Repair</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tab 2: Studio Workspace (Side-by-side view) -->
+        <section id="studio-tab" class="tab-content">
+            <div class="studio-grid">
+                <!-- Left Pane: Input Sketch & JSON Structure -->
+                <div class="studio-pane left-pane">
+                    <div class="pane-header">
+                        <h3><i class="fa-solid fa-image"></i> Sketch & Extracted Layout</h3>
+                        <div class="pane-actions">
+                            <button id="toggleJsonBtn" class="btn-sm"><i class="fa-solid fa-code"></i> Toggle JSON</button>
+                        </div>
+                    </div>
+                    <div class="pane-content">
+                        <!-- Sketch Preview Container -->
+                        <div class="sketch-display-box">
+                            <img id="studioSketchImg" src="" alt="Preprocessed Sketch">
+                        </div>
+
+                        <!-- Extracted Structured JSON Box -->
+                        <div id="studioJsonBox" class="json-display-box hidden">
+                            <div class="json-header">
+                                <span>Extracted UI Components (JSON)</span>
+                                <span id="jsonRepairedBadge" class="badge-info hidden">Repaired by Engine</span>
+                            </div>
+                            <pre><code id="studioJsonCode"></code></pre>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Pane: Live Iframe Preview & Refinement Chat -->
+                <div class="studio-pane right-pane">
+                    <div class="pane-header">
+                        <div class="view-tabs">
+                            <button class="view-btn active" id="viewPreviewBtn"><i class="fa-solid fa-eye"></i> Live Preview</button>
+                            <button class="view-btn" id="viewCodeBtn"><i class="fa-solid fa-code"></i> HTML/CSS Code</button>
+                        </div>
+
+                        <div class="pane-actions">
+                            <button id="copyCodeBtn" class="btn-sm"><i class="fa-regular fa-copy"></i> Copy Code</button>
+                            <button id="downloadHtmlBtn" class="btn-sm btn-success"><i class="fa-solid fa-download"></i> Export .HTML</button>
+                        </div>
+                    </div>
+
+                    <div class="pane-content studio-output-container">
+                        <!-- Live Iframe View -->
+                        <div id="previewContainer" class="preview-wrapper">
+                            <iframe id="livePreviewFrame" title="Live Preview"></iframe>
+                        </div>
+
+                        <!-- HTML Code Editor View -->
+                        <div id="codeContainer" class="code-wrapper hidden">
+                            <textarea id="codeTextarea" readonly spellcheck="false"></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Bottom Refinement Chat Bar -->
+                    <div class="refinement-bar">
+                        <div class="chat-preset-chips">
+                            <span class="chip" data-prompt="Make theme dark navy with purple accents">🌙 Dark Navy Theme</span>
+                            <span class="chip" data-prompt="Make corners fully rounded and add box shadows">✨ Rounded Cards & Shadows</span>
+                            <span class="chip" data-prompt="Add responsive mobile view layout">📱 Mobile Friendly</span>
+                            <span class="chip" data-prompt="Change primary buttons to vibrant gradient colors">🎨 Gradient Buttons</span>
+                        </div>
+                        <form id="refineForm" class="refine-input-group">
+                            <input type="text" id="refineInstruction" placeholder="Ask local model to tweak layout (e.g., 'Make navbar sticky', 'Change button to green')..." required>
+                            <button type="submit" id="refineBtn" class="btn-primary"><i class="fa-solid fa-paper-plane"></i> Refine</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tab 3: History & Saved Sketches -->
+        <section id="history-tab" class="tab-content">
+            <div class="history-header">
+                <h3><i class="fa-solid fa-clock-rotate-left"></i> Past Sketch Generations</h3>
+                <button id="refreshHistoryBtn" class="btn-sm"><i class="fa-solid fa-rotate"></i> Refresh</button>
+            </div>
+            <div id="historyGrid" class="history-grid">
+                <!-- Filled dynamically by JS -->
+            </div>
+        </section>
+    </main>
+
+    <!-- Fullscreen Loading Overlay -->
+    <div id="loadingOverlay" class="loading-overlay hidden">
+        <div class="loader-card">
+            <div class="spinner"></div>
+            <h3 id="loaderTitle">Extracting UI Sketch Layout...</h3>
+            <p id="loaderSubtitle">Processing via local Ollama VLM inference model. Please wait...</p>
+            <div class="loader-progress-bar"><div class="progress-fill"></div></div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="/static/js/canvas.js"></script>
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
